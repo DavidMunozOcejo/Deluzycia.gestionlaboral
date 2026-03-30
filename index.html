@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Coste Laboral</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F5F4F0; --surface: #FFFFFF; --surface2: #EFEFEB;
+    --text: #1A1A18; --text2: #6B6B66; --text3: #9A9A94;
+    --border: rgba(0,0,0,0.08);
+    --green: #1D9E75; --green-bg: #E1F5EE; --green-text: #0F6E56;
+    --amber: #BA7517; --amber-bg: #FAEEDA; --amber-text: #633806;
+    --red: #E24B4A; --red-bg: #FCEBEB; --red-text: #791F1F;
+    --blue: #378ADD; --blue-bg: #E6F1FB; --blue-text: #0C447C;
+    --purple: #5348B7; --purple-bg: #EEEDFE; --purple-text: #3C3489;
+    --r: 12px; --r-sm: 8px;
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .header { background: var(--text); padding: 28px 40px 24px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .header-left h1 { font-size: 22px; font-weight: 600; color: #fff; letter-spacing: -0.3px; }
+  .header-left p { font-size: 13px; color: rgba(255,255,255,0.5); margin-top: 4px; }
+  .restaurant-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab { padding: 8px 18px; border-radius: 100px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all 0.15s ease; background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.6); }
+  .tab:hover { background: rgba(255,255,255,0.18); color: #fff; }
+  .tab.active { background: #fff; color: var(--text); }
+  .main { padding: 32px 40px; max-width: 1280px; margin: 0 auto; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+  .kpi-card { background: var(--surface); border-radius: var(--r); padding: 20px 22px; border: 0.5px solid var(--border); }
+  .kpi-label { font-size: 12px; color: var(--text2); margin-bottom: 8px; }
+  .kpi-value { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; color: var(--text); line-height: 1; font-family: 'DM Mono', monospace; }
+  .kpi-sub { font-size: 12px; color: var(--text3); margin-top: 6px; display: flex; align-items: center; gap: 5px; }
+  .badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 100px; font-size: 11px; font-weight: 500; }
+  .badge-ok { background: var(--green-bg); color: var(--green-text); }
+  .badge-warn { background: var(--amber-bg); color: var(--amber-text); }
+  .badge-danger { background: var(--red-bg); color: var(--red-text); }
+  .badge-neutral { background: var(--surface2); color: var(--text2); }
+  .badge-purple { background: var(--purple-bg); color: var(--purple-text); }
+  .badge-blue { background: var(--blue-bg); color: var(--blue-text); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .card { background: var(--surface); border-radius: var(--r); border: 0.5px solid var(--border); padding: 22px 24px; }
+  .card-title { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+  .card-sub { font-size: 12px; color: var(--text3); margin-bottom: 18px; }
+  .chart-wrap { position: relative; width: 100%; }
+  .week-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .week-table th { text-align: left; font-weight: 500; font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; padding: 0 0 10px; border-bottom: 0.5px solid var(--border); }
+  .week-table th:not(:first-child) { text-align: right; }
+  .week-table td { padding: 9px 0; border-bottom: 0.5px solid var(--border); color: var(--text); font-variant-numeric: tabular-nums; font-family: 'DM Mono', monospace; font-size: 12.5px; }
+  .week-table tr:last-child td { border-bottom: none; }
+  .week-table td:first-child { font-family: 'DM Sans', sans-serif; font-size: 13px; font-variant-numeric: normal; color: var(--text2); }
+  .week-table td:not(:first-child) { text-align: right; }
+  .week-table tr.split-row td { background: #F9F8F5; font-size: 12px; }
+  .week-table tr.split-row td:first-child { padding-left: 16px; color: var(--text3); font-style: italic; }
+  .legend-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+  .divider { height: 0.5px; background: var(--border); margin: 20px 0; }
+  .alert-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--r-sm); margin-bottom: 8px; font-size: 13px; }
+  .alert-row:last-child { margin-bottom: 0; }
+  .alert-ok { background: var(--green-bg); color: var(--green-text); }
+  .alert-warn { background: var(--amber-bg); color: var(--amber-text); }
+  .alert-danger { background: var(--red-bg); color: var(--red-text); }
+  .alert-info { background: var(--blue-bg); color: var(--blue-text); }
+  .alert-icon { font-size: 14px; line-height: 1.4; flex-shrink: 0; }
+  .alert-text { line-height: 1.5; }
+  .alert-text strong { font-weight: 500; }
+  .split-highlight { background: var(--purple-bg); border-radius: var(--r); padding: 16px 18px; margin-bottom: 16px; border: 0.5px solid rgba(83,72,183,0.15); }
+  .split-highlight-title { font-size: 12px; font-weight: 500; color: var(--purple-text); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; }
+  .split-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .split-col { background: #fff; border-radius: var(--r-sm); padding: 14px 16px; border: 0.5px solid rgba(83,72,183,0.12); }
+  .split-col-label { font-size: 11px; font-weight: 500; color: var(--purple-text); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 10px; }
+  .split-stat { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; padding: 5px 0; border-bottom: 0.5px solid var(--border); }
+  .split-stat:last-child { border-bottom: none; }
+  .split-stat-key { color: var(--text2); }
+  .split-stat-val { font-family: 'DM Mono', monospace; font-weight: 500; }
+  .progress-bar-wrap { margin-bottom: 16px; }
+  .progress-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .progress-name { font-size: 13px; color: var(--text); }
+  .progress-pct { font-size: 13px; font-weight: 500; font-family: 'DM Mono', monospace; }
+  .progress-track { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; }
+  .stat-row { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 0; border-bottom: 0.5px solid var(--border); font-size: 13px; }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-key { color: var(--text2); }
+  .stat-val { font-family: 'DM Mono', monospace; font-weight: 500; font-size: 13px; }
+  [data-res] { display: none; }
+  [data-res].visible { display: block; }
+  @media (max-width: 900px) {
+    .main { padding: 20px; } .header { padding: 20px; flex-direction: column; align-items: flex-start; }
+    .kpi-grid { grid-template-columns: repeat(2,1fr); } .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .split-cols { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>Estudio de Coste Laboral</h1>
+    <p>Semanas del 02 Mar — 12 Abr 2026 &nbsp;·&nbsp; Santander</p>
+  </div>
+  <div class="restaurant-tabs">
+    <button class="tab active" onclick="switchRes('italiano',this)">El Italiano</button>
+    <button class="tab" onclick="switchRes('machi',this)">El Machi</button>
+    <button class="tab" onclick="switchRes('caseta',this)">Caseta</button>
+    <button class="tab" onclick="switchRes('resumen',this)">Resumen global</button>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- ==================== EL ITALIANO ==================== -->
+<div data-res="italiano" class="visible">
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Facturación media semanal</div>
+      <div class="kpi-value">16.532€</div>
+      <div class="kpi-sub"><span class="badge badge-neutral">6 semanas</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Coste laboral total medio</div>
+      <div class="kpi-value">7.118€</div>
+      <div class="kpi-sub"><span class="badge badge-ok">39,9% s/fact.</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Ratio fact./hora efectiva (sala)</div>
+      <div class="kpi-value">84,0€</div>
+      <div class="kpi-sub"><span class="badge badge-neutral">Media del período</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Platos/hora — sem. 23–29 Mar</div>
+      <div class="kpi-value">3,81</div>
+      <div class="kpi-sub"><span class="badge badge-purple">Entre 3,41 · Finde 4,36</span></div>
+    </div>
+  </div>
+
+  <div class="split-highlight">
+    <div class="split-highlight-title">Desglose semana 23–29 Mar — Entre semana vs. Fin de semana</div>
+    <div class="split-cols">
+      <div class="split-col">
+        <div class="split-col-label">Entre semana</div>
+        <div class="split-stat"><span class="split-stat-key">Facturación</span><span class="split-stat-val">8.420€</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos</span><span class="split-stat-val">400</span></div>
+        <div class="split-stat"><span class="split-stat-key">Horas sala efectivas</span><span class="split-stat-val">117,4 h</span></div>
+        <div class="split-stat"><span class="split-stat-key">€/hora sala</span><span class="split-stat-val">71,7€</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos/hora sala</span><span class="split-stat-val">3,41</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos/hora cocina</span><span class="split-stat-val">3,47</span></div>
+        <div class="split-stat"><span class="split-stat-key">% coste total</span><span class="split-stat-val"><span class="badge badge-danger">53,2%</span></span></div>
+      </div>
+      <div class="split-col">
+        <div class="split-col-label">Fin de semana</div>
+        <div class="split-stat"><span class="split-stat-key">Facturación</span><span class="split-stat-val">8.011€</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos</span><span class="split-stat-val">384</span></div>
+        <div class="split-stat"><span class="split-stat-key">Horas sala efectivas</span><span class="split-stat-val">88,2 h</span></div>
+        <div class="split-stat"><span class="split-stat-key">€/hora sala</span><span class="split-stat-val">90,9€</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos/hora sala</span><span class="split-stat-val">4,36</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos/hora cocina</span><span class="split-stat-val">4,23</span></div>
+        <div class="split-stat"><span class="split-stat-key">% coste total</span><span class="split-stat-val"><span class="badge badge-ok">36,5%</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Coste laboral semanal</div>
+      <div class="card-sub">Total, sala, cocina y office — en €</div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#5348B7"></span>Total</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Sala</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>Cocina</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#B4B2A9"></span>Office</span>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="ita-coste-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">% Coste sobre facturación</div>
+      <div class="card-sub">Sala, cocina y office por semana</div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Sala</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>Cocina</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#B4B2A9"></span>Office</span>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="ita-pct-chart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Platos/hora efectiva — sem. 23–29 Mar</div>
+      <div class="card-sub">Entre semana vs. fin de semana · sala y cocina</div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#5348B7"></span>Entre semana</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Fin de semana</span>
+      </div>
+      <div class="chart-wrap" style="height:200px"><canvas id="ita-platos-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Alertas y observaciones</div>
+      <div class="card-sub">Análisis del período</div>
+      <div class="alert-row alert-info">
+        <span class="alert-icon">↗</span>
+        <div class="alert-text"><strong>Fin de semana más productivo:</strong> 4,36 platos/hora en sala vs. 3,41 entre semana. El finde genera más volumen por hora trabajada.</div>
+      </div>
+      <div class="alert-row alert-danger">
+        <span class="alert-icon">!</span>
+        <div class="alert-text"><strong>Entre semana 23–29 Mar:</strong> % coste total sube al 53,2%, la facturación por hora cae a 71,7€ — por debajo del objetivo.</div>
+      </div>
+      <div class="alert-row alert-ok">
+        <span class="alert-icon">✓</span>
+        <div class="alert-text"><strong>Semana 30 Mar:</strong> mejor semana del período, coste total solo 29,1% con 27.000€ facturados.</div>
+      </div>
+      <div class="alert-row alert-warn">
+        <span class="alert-icon">!</span>
+        <div class="alert-text"><strong>Semana 6–12 Abr:</strong> coste total 44,6% — máximo del período completo.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Detalle semanal</div>
+    <div class="card-sub">La semana del 23 Mar se desglosa en entre semana y fin de semana</div>
+    <table class="week-table">
+      <thead>
+        <tr><th>Semana</th><th>Facturación</th><th>C. Sala</th><th>C. Cocina</th><th>C. Office</th><th>Total</th><th>% Total</th><th>€/h sala</th><th>Platos/h sala</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>02–08 Mar</td><td>16.258€</td><td>3.114€</td><td>3.096€</td><td>709€</td><td>6.919€</td><td><span class="badge badge-ok">42,6%</span></td><td>85,4</td><td>—</td></tr>
+        <tr><td>09–15 Mar</td><td>15.950€</td><td>3.131€</td><td>3.109€</td><td>709€</td><td>6.949€</td><td><span class="badge badge-warn">43,6%</span></td><td>83,2</td><td>—</td></tr>
+        <tr><td>16–22 Mar</td><td>17.487€</td><td>3.233€</td><td>3.122€</td><td>851€</td><td>7.205€</td><td><span class="badge badge-ok">41,2%</span></td><td>87,7</td><td>—</td></tr>
+        <tr><td>23–29 Mar (total)</td><td>16.431€</td><td>3.318€</td><td>3.177€</td><td>904€</td><td>7.399€</td><td><span class="badge badge-warn">45,0%</span></td><td>79,9</td><td>3,81</td></tr>
+        <tr class="split-row"><td>↳ Entre semana</td><td>8.420€</td><td>1.972€</td><td>1.858€</td><td>646€</td><td>4.476€</td><td><span class="badge badge-danger">53,2%</span></td><td>71,7</td><td>3,41</td></tr>
+        <tr class="split-row"><td>↳ Fin de semana</td><td>8.011€</td><td>1.346€</td><td>1.320€</td><td>258€</td><td>2.924€</td><td><span class="badge badge-ok">36,5%</span></td><td>90,9</td><td>4,36</td></tr>
+        <tr><td>30 Mar–5 Abr</td><td>27.000€</td><td>3.945€</td><td>3.212€</td><td>709€</td><td>7.866€</td><td><span class="badge badge-ok">29,1%</span></td><td>92,5</td><td>—</td></tr>
+        <tr><td>6–12 Abr</td><td>17.000€</td><td>3.783€</td><td>3.096€</td><td>709€</td><td>7.588€</td><td><span class="badge badge-danger">44,6%</span></td><td>85,0</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==================== EL MACHI ==================== -->
+<div data-res="machi">
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Facturación media semanal</div>
+      <div class="kpi-value">9.237€</div>
+      <div class="kpi-sub"><span class="badge badge-neutral">6 semanas</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Coste laboral total medio</div>
+      <div class="kpi-value">4.602€</div>
+      <div class="kpi-sub"><span class="badge badge-danger">49,8% s/fact.</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Ratio fact./hora efectiva (sala)</div>
+      <div class="kpi-value">73,6€</div>
+      <div class="kpi-sub"><span class="badge badge-neutral">Media del período</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Platos/hora — sem. 23–29 Mar</div>
+      <div class="kpi-value">6,19</div>
+      <div class="kpi-sub"><span class="badge badge-purple">Entre 6,36 · Finde 5,86</span></div>
+    </div>
+  </div>
+
+  <div class="split-highlight">
+    <div class="split-highlight-title">Desglose semana 23–29 Mar — Entre semana vs. Fin de semana</div>
+    <div class="split-cols">
+      <div class="split-col">
+        <div class="split-col-label">Entre semana</div>
+        <div class="split-stat"><span class="split-stat-key">Facturación</span><span class="split-stat-val">6.638€</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos</span><span class="split-stat-val">665</span></div>
+        <div class="split-stat"><span class="split-stat-key">Horas sala efectivas</span><span class="split-stat-val">104,5 h</span></div>
+        <div class="split-stat"><span class="split-stat-key">€/hora sala</span><span class="split-stat-val">63,5€</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos/hora sala</span><span class="split-stat-val">6,36</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos/hora cocina</span><span class="split-stat-val">8,37</span></div>
+        <div class="split-stat"><span class="split-stat-key">% coste total</span><span class="split-stat-val"><span class="badge badge-danger">45,5%</span></span></div>
+      </div>
+      <div class="split-col">
+        <div class="split-col-label">Fin de semana</div>
+        <div class="split-stat"><span class="split-stat-key">Facturación</span><span class="split-stat-val">3.766€</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos</span><span class="split-stat-val">325</span></div>
+        <div class="split-stat"><span class="split-stat-key">Horas sala efectivas</span><span class="split-stat-val">55,5 h</span></div>
+        <div class="split-stat"><span class="split-stat-key">€/hora sala</span><span class="split-stat-val">67,9€</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos/hora sala</span><span class="split-stat-val">5,86</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos/hora cocina</span><span class="split-stat-val">8,01</span></div>
+        <div class="split-stat"><span class="split-stat-key">% coste total</span><span class="split-stat-val"><span class="badge badge-danger">47,3%</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Coste laboral semanal</div>
+      <div class="card-sub">Total, sala, cocina y office — en €</div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#5348B7"></span>Total</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Sala</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>Cocina</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#B4B2A9"></span>Office</span>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="machi-coste-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">% Coste sobre facturación</div>
+      <div class="card-sub">Sala, cocina y office por semana</div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Sala</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>Cocina</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#B4B2A9"></span>Office</span>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="machi-pct-chart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Platos/hora efectiva — sem. 23–29 Mar</div>
+      <div class="card-sub">Entre semana vs. fin de semana · sala y cocina</div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#5348B7"></span>Entre semana</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Fin de semana</span>
+      </div>
+      <div class="chart-wrap" style="height:200px"><canvas id="machi-platos-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Alertas y observaciones</div>
+      <div class="card-sub">Análisis del período</div>
+      <div class="alert-row alert-danger">
+        <span class="alert-icon">↑</span>
+        <div class="alert-text"><strong>Sem. 1 y 2 (Mar):</strong> coste total supera el 53–61%. Estructura de costes fija demasiado alta para los niveles de facturación.</div>
+      </div>
+      <div class="alert-row alert-info">
+        <span class="alert-icon">→</span>
+        <div class="alert-text"><strong>Cocina muy productiva en platos:</strong> 8,37 platos/hora entre semana y 8,01 en finde — el ratio más alto de los tres locales.</div>
+      </div>
+      <div class="alert-row alert-warn">
+        <span class="alert-icon">!</span>
+        <div class="alert-text"><strong>Finde no mejora el % coste:</strong> 47,3% vs 45,5% entre semana. A diferencia de los otros locales, el fin de semana no alivia el ratio.</div>
+      </div>
+      <div class="alert-row alert-ok">
+        <span class="alert-icon">✓</span>
+        <div class="alert-text"><strong>Semana 30 Mar:</strong> mejor semana del período, coste al 38,8% con 13.227€ facturados.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Detalle semanal</div>
+    <div class="card-sub">La semana del 23 Mar se desglosa en entre semana y fin de semana</div>
+    <table class="week-table">
+      <thead>
+        <tr><th>Semana</th><th>Facturación</th><th>C. Sala</th><th>C. Cocina</th><th>C. Office</th><th>Total</th><th>% Total</th><th>€/h sala</th><th>Platos/h sala</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>02–08 Mar</td><td>8.354€</td><td>1.864€</td><td>2.237€</td><td>404€</td><td>4.505€</td><td><span class="badge badge-danger">53,9%</span></td><td>76,6</td><td>—</td></tr>
+        <tr><td>09–15 Mar</td><td>7.297€</td><td>1.826€</td><td>2.237€</td><td>404€</td><td>4.467€</td><td><span class="badge badge-danger">61,2%</span></td><td>68,8</td><td>—</td></tr>
+        <tr><td>16–22 Mar</td><td>10.892€</td><td>2.127€</td><td>2.106€</td><td>404€</td><td>4.636€</td><td><span class="badge badge-warn">42,6%</span></td><td>83,8</td><td>—</td></tr>
+        <tr><td>23–29 Mar (total)</td><td>10.405€</td><td>2.289€</td><td>2.106€</td><td>404€</td><td>4.799€</td><td><span class="badge badge-warn">46,1%</span></td><td>65,0</td><td>6,19</td></tr>
+        <tr class="split-row"><td>↳ Entre semana</td><td>6.638€</td><td>1.307€</td><td>1.421€</td><td>288€</td><td>3.017€</td><td><span class="badge badge-danger">45,5%</span></td><td>63,5</td><td>6,36</td></tr>
+        <tr class="split-row"><td>↳ Fin de semana</td><td>3.766€</td><td>982€</td><td>684€</td><td>115€</td><td>1.782€</td><td><span class="badge badge-danger">47,3%</span></td><td>67,9</td><td>5,86</td></tr>
+        <tr><td>30 Mar–5 Abr</td><td>13.227€</td><td>2.552€</td><td>2.171€</td><td>404€</td><td>5.127€</td><td><span class="badge badge-ok">38,8%</span></td><td>64,8</td><td>—</td></tr>
+        <tr><td>6–12 Abr</td><td>12.000€</td><td>2.502€</td><td>2.106€</td><td>404€</td><td>5.011€</td><td><span class="badge badge-warn">41,8%</span></td><td>80,0</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==================== CASETA ==================== -->
+<div data-res="caseta">
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Facturación media semanal</div>
+      <div class="kpi-value">15.418€</div>
+      <div class="kpi-sub"><span class="badge badge-neutral">6 semanas</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Coste laboral total medio</div>
+      <div class="kpi-value">7.800€</div>
+      <div class="kpi-sub"><span class="badge badge-danger">50,6% s/fact.</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Ratio fact./hora efectiva (sala)</div>
+      <div class="kpi-value">93,1€</div>
+      <div class="kpi-sub"><span class="badge badge-ok">Media del período</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Platos/hora — sem. 23–29 Mar</div>
+      <div class="kpi-value">2,63</div>
+      <div class="kpi-sub"><span class="badge badge-purple">Entre 1,87 · Finde 3,39</span></div>
+    </div>
+  </div>
+
+  <div class="split-highlight">
+    <div class="split-highlight-title">Desglose semana 23–29 Mar — Entre semana vs. Fin de semana</div>
+    <div class="split-cols">
+      <div class="split-col">
+        <div class="split-col-label">Entre semana</div>
+        <div class="split-stat"><span class="split-stat-key">Facturación</span><span class="split-stat-val">5.989€</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos</span><span class="split-stat-val">143</span></div>
+        <div class="split-stat"><span class="split-stat-key">Horas sala efectivas</span><span class="split-stat-val">76,4 h</span></div>
+        <div class="split-stat"><span class="split-stat-key">€/hora sala</span><span class="split-stat-val">78,4€</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos/hora sala</span><span class="split-stat-val">1,87</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos/hora cocina</span><span class="split-stat-val">2,55</span></div>
+        <div class="split-stat"><span class="split-stat-key">% coste total</span><span class="split-stat-val"><span class="badge badge-danger">67,9%</span></span></div>
+      </div>
+      <div class="split-col">
+        <div class="split-col-label">Fin de semana</div>
+        <div class="split-stat"><span class="split-stat-key">Facturación</span><span class="split-stat-val">9.923€</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos</span><span class="split-stat-val">300</span></div>
+        <div class="split-stat"><span class="split-stat-key">Horas sala efectivas</span><span class="split-stat-val">88,6 h</span></div>
+        <div class="split-stat"><span class="split-stat-key">€/hora sala</span><span class="split-stat-val">112,0€</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos/hora sala</span><span class="split-stat-val">3,39</span></div>
+        <div class="split-stat"><span class="split-stat-key">Platos/hora cocina</span><span class="split-stat-val">3,85</span></div>
+        <div class="split-stat"><span class="split-stat-key">% coste total</span><span class="split-stat-val"><span class="badge badge-ok">31,5%</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Coste laboral semanal</div>
+      <div class="card-sub">Total, sala, cocina y office — en €</div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#5348B7"></span>Total</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Sala</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>Cocina</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#B4B2A9"></span>Office</span>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="caseta-coste-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">% Coste sobre facturación</div>
+      <div class="card-sub">Sala, cocina y office por semana</div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Sala</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>Cocina</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#B4B2A9"></span>Office</span>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="caseta-pct-chart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Platos/hora efectiva — sem. 23–29 Mar</div>
+      <div class="card-sub">Entre semana vs. fin de semana · sala y cocina</div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#5348B7"></span>Entre semana</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Fin de semana</span>
+      </div>
+      <div class="chart-wrap" style="height:200px"><canvas id="caseta-platos-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Alertas y observaciones</div>
+      <div class="card-sub">Análisis del período</div>
+      <div class="alert-row alert-danger">
+        <span class="alert-icon">↑</span>
+        <div class="alert-text"><strong>Entre semana 23–29 Mar:</strong> coste al 67,9% — el dato más alto de todo el estudio. Solo 143 platos en 76 horas de sala.</div>
+      </div>
+      <div class="alert-row alert-ok">
+        <span class="alert-icon">✓</span>
+        <div class="alert-text"><strong>Fin de semana muy sólido:</strong> 112€/hora y 31,5% de coste. El finde en Caseta es el tramo más eficiente de los tres locales.</div>
+      </div>
+      <div class="alert-row alert-warn">
+        <span class="alert-icon">!</span>
+        <div class="alert-text"><strong>Platos/hora entre semana muy bajos:</strong> 1,87 sala y 2,55 cocina — menos de la mitad que en finde. Alta capacidad ociosa entre semana.</div>
+      </div>
+      <div class="alert-row alert-ok">
+        <span class="alert-icon">↗</span>
+        <div class="alert-text"><strong>Semana 30 Mar:</strong> mejor semana global del estudio con 29.804€ y solo 28,8% de coste.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Detalle semanal</div>
+    <div class="card-sub">La semana del 23 Mar se desglosa en entre semana y fin de semana</div>
+    <table class="week-table">
+      <thead>
+        <tr><th>Semana</th><th>Facturación</th><th>C. Sala</th><th>C. Cocina</th><th>C. Office</th><th>Total</th><th>% Total</th><th>€/h sala</th><th>Platos/h sala</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>02–08 Mar</td><td>15.214€</td><td>2.881€</td><td>4.032€</td><td>891€</td><td>7.804€</td><td><span class="badge badge-warn">51,3%</span></td><td>92,6</td><td>—</td></tr>
+        <tr><td>09–15 Mar</td><td>11.737€</td><td>2.778€</td><td>4.032€</td><td>891€</td><td>7.701€</td><td><span class="badge badge-danger">65,6%</span></td><td>74,8</td><td>—</td></tr>
+        <tr><td>16–22 Mar</td><td>18.808€</td><td>3.003€</td><td>4.075€</td><td>891€</td><td>7.969€</td><td><span class="badge badge-ok">42,4%</span></td><td>108,7</td><td>—</td></tr>
+        <tr><td>23–29 Mar (total)</td><td>15.912€</td><td>2.891€</td><td>3.946€</td><td>891€</td><td>7.727€</td><td><span class="badge badge-warn">48,6%</span></td><td>96,4</td><td>—</td></tr>
+        <tr class="split-row"><td>↳ Entre semana</td><td>5.989€</td><td>1.419€</td><td>2.012€</td><td>636€</td><td>4.067€</td><td><span class="badge badge-danger">67,9%</span></td><td>78,4</td><td>1,87</td></tr>
+        <tr class="split-row"><td>↳ Fin de semana</td><td>9.923€</td><td>1.351€</td><td>1.522€</td><td>255€</td><td>3.128€</td><td><span class="badge badge-ok">31,5%</span></td><td>112,0</td><td>3,39</td></tr>
+        <tr><td>30 Mar–5 Abr</td><td>29.804€</td><td>3.610€</td><td>4.090€</td><td>891€</td><td>8.590€</td><td><span class="badge badge-ok">28,8%</span></td><td>116,4</td><td>—</td></tr>
+        <tr><td>6–12 Abr</td><td>19.000€</td><td>2.820€</td><td>4.032€</td><td>891€</td><td>7.743€</td><td><span class="badge badge-warn">40,8%</span></td><td>95,0</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==================== RESUMEN GLOBAL ==================== -->
+<div data-res="resumen">
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Facturación total (período)</div>
+      <div class="kpi-value">247k€</div>
+      <div class="kpi-sub"><span class="badge badge-neutral">3 restaurantes · 6 sem.</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">% coste medio global</div>
+      <div class="kpi-value">46,8%</div>
+      <div class="kpi-sub"><span class="badge badge-warn">sobre facturación</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Mayor brecha entre/finde</div>
+      <div class="kpi-value">Caseta</div>
+      <div class="kpi-sub"><span class="badge badge-danger">67,9% → 31,5%</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Mayor platos/hora cocina</div>
+      <div class="kpi-value">El Machi</div>
+      <div class="kpi-sub"><span class="badge badge-ok">8,37 entre semana</span></div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">El Italiano</div>
+      <div class="card-sub">% coste medio: 39,9% · el más eficiente</div>
+      <div class="progress-bar-wrap">
+        <div class="progress-label"><span class="progress-name">Sala</span><span class="progress-pct" style="color:#1D9E75">19,4%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:49%;background:#1D9E75"></div></div>
+      </div>
+      <div class="progress-bar-wrap">
+        <div class="progress-label"><span class="progress-name">Cocina</span><span class="progress-pct" style="color:#D85A30">16,6%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:42%;background:#D85A30"></div></div>
+      </div>
+      <div class="progress-bar-wrap">
+        <div class="progress-label"><span class="progress-name">Office</span><span class="progress-pct" style="color:#888780">4,8%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:12%;background:#B4B2A9"></div></div>
+      </div>
+      <div class="divider"></div>
+      <div class="stat-row"><span class="stat-key">Fact. media semanal</span><span class="stat-val">16.532€</span></div>
+      <div class="stat-row"><span class="stat-key">€/h sala (media)</span><span class="stat-val">84,0€</span></div>
+      <div class="stat-row"><span class="stat-key">Platos/h finde (sala)</span><span class="stat-val">4,36</span></div>
+      <div class="stat-row"><span class="stat-key">Brecha entre/finde</span><span class="stat-val">53% → 37%</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title">El Machi</div>
+      <div class="card-sub">% coste medio: 49,8% · requiere atención</div>
+      <div class="progress-bar-wrap">
+        <div class="progress-label"><span class="progress-name">Sala</span><span class="progress-pct" style="color:#1D9E75">21,9%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:44%;background:#1D9E75"></div></div>
+      </div>
+      <div class="progress-bar-wrap">
+        <div class="progress-label"><span class="progress-name">Cocina</span><span class="progress-pct" style="color:#D85A30">20,4%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:41%;background:#D85A30"></div></div>
+      </div>
+      <div class="progress-bar-wrap">
+        <div class="progress-label"><span class="progress-name">Office</span><span class="progress-pct" style="color:#888780">4,4%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:9%;background:#B4B2A9"></div></div>
+      </div>
+      <div class="divider"></div>
+      <div class="stat-row"><span class="stat-key">Fact. media semanal</span><span class="stat-val">9.237€</span></div>
+      <div class="stat-row"><span class="stat-key">€/h sala (media)</span><span class="stat-val">73,6€</span></div>
+      <div class="stat-row"><span class="stat-key">Platos/h cocina (entre)</span><span class="stat-val">8,37</span></div>
+      <div class="stat-row"><span class="stat-key">Brecha entre/finde</span><span class="stat-val">46% → 47%</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Caseta</div>
+      <div class="card-sub">% coste medio: 50,6% · máxima variabilidad</div>
+      <div class="progress-bar-wrap">
+        <div class="progress-label"><span class="progress-name">Sala</span><span class="progress-pct" style="color:#1D9E75">18,7%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:37%;background:#1D9E75"></div></div>
+      </div>
+      <div class="progress-bar-wrap">
+        <div class="progress-label"><span class="progress-name">Cocina</span><span class="progress-pct" style="color:#D85A30">22,5%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:45%;background:#D85A30"></div></div>
+      </div>
+      <div class="progress-bar-wrap">
+        <div class="progress-label"><span class="progress-name">Office</span><span class="progress-pct" style="color:#888780">5,8%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:12%;background:#B4B2A9"></div></div>
+      </div>
+      <div class="divider"></div>
+      <div class="stat-row"><span class="stat-key">Fact. media semanal</span><span class="stat-val">15.418€</span></div>
+      <div class="stat-row"><span class="stat-key">€/h sala (media)</span><span class="stat-val">93,1€</span></div>
+      <div class="stat-row"><span class="stat-key">Platos/h finde (sala)</span><span class="stat-val">3,39</span></div>
+      <div class="stat-row"><span class="stat-key">Brecha entre/finde</span><span class="stat-val">68% → 32%</span></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Comparativa % coste laboral total</div>
+      <div class="card-sub">Por restaurante y semana</div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#5348B7"></span>El Italiano</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>El Machi</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>Caseta</span>
+      </div>
+      <div class="chart-wrap" style="height:260px"><canvas id="global-pct-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Platos/hora — comparativa entre/finde</div>
+      <div class="card-sub">Los tres locales · sala y cocina · semana 23–29 Mar</div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background:#5348B7"></span>Entre semana</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Fin de semana</span>
+      </div>
+      <div class="chart-wrap" style="height:260px"><canvas id="global-platos-chart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Ranking de eficiencia — % coste laboral medio del período</div>
+    <div class="card-sub" style="margin-bottom:16px">Menor porcentaje = mejor control del coste</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">
+      <div style="text-align:center;padding:20px 12px;background:var(--green-bg);border-radius:var(--r);border:0.5px solid rgba(29,158,117,0.2)">
+        <div style="font-size:11px;font-weight:500;color:var(--green-text);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px">Más eficiente</div>
+        <div style="font-size:20px;font-weight:600;color:var(--green-text)">El Italiano</div>
+        <div style="font-size:28px;font-weight:600;font-family:'DM Mono',monospace;color:var(--green-text);margin:8px 0">39,9%</div>
+        <div style="font-size:12px;color:var(--green-text)">16.532€ fact. media</div>
+      </div>
+      <div style="text-align:center;padding:20px 12px;background:var(--red-bg);border-radius:var(--r);border:0.5px solid rgba(226,75,74,0.2)">
+        <div style="font-size:11px;font-weight:500;color:var(--red-text);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px">Requiere acción</div>
+        <div style="font-size:20px;font-weight:600;color:var(--red-text)">El Machi</div>
+        <div style="font-size:28px;font-weight:600;font-family:'DM Mono',monospace;color:var(--red-text);margin:8px 0">49,8%</div>
+        <div style="font-size:12px;color:var(--red-text)">9.237€ fact. media · volumen bajo</div>
+      </div>
+      <div style="text-align:center;padding:20px 12px;background:var(--red-bg);border-radius:var(--r);border:0.5px solid rgba(226,75,74,0.2)">
+        <div style="font-size:11px;font-weight:500;color:var(--red-text);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px">Alta variabilidad</div>
+        <div style="font-size:20px;font-weight:600;color:var(--red-text)">Caseta</div>
+        <div style="font-size:28px;font-weight:600;font-family:'DM Mono',monospace;color:var(--red-text);margin:8px 0">50,6%</div>
+        <div style="font-size:12px;color:var(--red-text)">15.418€ fact. media · gran brecha entre/finde</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+const semanas = ['02-08 Mar','09-15 Mar','16-22 Mar','23-29 Mar','30Mar-5Abr','06-12 Abr'];
+const gridLines = { color: 'rgba(0,0,0,0.05)' };
+const tickFont = { size: 11, family: 'DM Mono' };
+
+const baseOpts = (yLabel) => ({
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false }, tooltip: { callbacks: {
+    label: ctx => yLabel === '%' ? ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%` : ` ${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString('es-ES')}€`
+  }}},
+  scales: {
+    x: { grid: { display: false }, ticks: { font: tickFont, color: '#888' } },
+    y: { grid: gridLines, ticks: { font: tickFont, color: '#888', callback: v => yLabel === '%' ? v+'%' : (v>=1000 ? (v/1000).toFixed(0)+'k' : v) } }
+  }
+});
+
+const DATA = {
+  italiano: {
+    fact:    [16258, 15950, 17487, 16431, 27000, 17000],
+    sala:    [3114, 3131, 3233, 3318, 3945, 3783],
+    cocina:  [3096, 3109, 3122, 3177, 3212, 3096],
+    office:  [709, 709, 851, 904, 709, 709],
+    total:   [6919, 6949, 7205, 7399, 7866, 7588],
+    pctSala:   [19.2, 19.6, 18.5, 20.2, 14.6, 22.3],
+    pctCocina: [19.0, 19.5, 17.9, 19.3, 11.9, 18.2],
+    pctOffice: [4.4, 4.4, 4.9, 5.5, 2.6, 4.2],
+    pctTotal:  [42.6, 43.6, 41.2, 45.0, 29.1, 44.6]
+  },
+  machi: {
+    fact:    [8354, 7297, 10892, 10405, 13227, 12000],
+    sala:    [1864, 1826, 2127, 2289, 2552, 2502],
+    cocina:  [2237, 2237, 2106, 2106, 2171, 2106],
+    office:  [404, 404, 404, 404, 404, 404],
+    total:   [4505, 4467, 4636, 4799, 5127, 5011],
+    pctSala:   [22.3, 25.0, 19.5, 22.0, 19.3, 20.9],
+    pctCocina: [26.8, 30.7, 19.3, 20.2, 16.4, 17.5],
+    pctOffice: [4.8, 5.5, 3.7, 3.9, 3.1, 3.4],
+    pctTotal:  [53.9, 61.2, 42.6, 46.1, 38.8, 41.8]
+  },
+  caseta: {
+    fact:    [15214, 11737, 18808, 15912, 29804, 19000],
+    sala:    [2881, 2778, 3003, 2891, 3610, 2820],
+    cocina:  [4032, 4032, 4075, 3946, 4090, 4032],
+    office:  [891, 891, 891, 891, 891, 891],
+    total:   [7804, 7701, 7969, 7727, 8590, 7743],
+    pctSala:   [18.9, 23.7, 16.0, 18.2, 12.1, 14.8],
+    pctCocina: [26.5, 34.4, 21.7, 24.8, 13.7, 21.2],
+    pctOffice: [5.9, 7.6, 4.7, 5.6, 3.0, 4.7],
+    pctTotal:  [51.3, 65.6, 42.4, 48.6, 28.8, 40.8]
+  }
+};
+
+function makeCosteChart(id, d) {
+  new Chart(document.getElementById(id), {
+    type: 'bar',
+    data: { labels: semanas, datasets: [
+      { label:'Total', data: d.total, backgroundColor:'#5348B7', borderRadius:4 },
+      { label:'Sala', data: d.sala, backgroundColor:'#1D9E75', borderRadius:4 },
+      { label:'Cocina', data: d.cocina, backgroundColor:'#D85A30', borderRadius:4 },
+      { label:'Office', data: d.office, backgroundColor:'#B4B2A9', borderRadius:4 }
+    ]},
+    options: { ...baseOpts('€'), plugins: { legend:{display:false}, tooltip:{callbacks:{label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString('es-ES')}€` }}} }
+  });
+}
+
+function makePctChart(id, d) {
+  new Chart(document.getElementById(id), {
+    type: 'line',
+    data: { labels: semanas, datasets: [
+      { label:'Sala', data: d.pctSala, borderColor:'#1D9E75', backgroundColor:'rgba(29,158,117,0.07)', tension:0.3, fill:true, pointRadius:4, pointBackgroundColor:'#1D9E75' },
+      { label:'Cocina', data: d.pctCocina, borderColor:'#D85A30', backgroundColor:'rgba(216,90,48,0.07)', tension:0.3, fill:true, pointRadius:4, pointBackgroundColor:'#D85A30' },
+      { label:'Office', data: d.pctOffice, borderColor:'#B4B2A9', tension:0.3, fill:false, pointRadius:3 }
+    ]},
+    options: { ...baseOpts('%'), plugins: { legend:{display:false}, tooltip:{callbacks:{label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%` }}} }
+  });
+}
+
+function makePlatosChart(id, entre, finde) {
+  new Chart(document.getElementById(id), {
+    type: 'bar',
+    data: { labels: ['Sala', 'Cocina'], datasets: [
+      { label:'Entre semana', data: entre, backgroundColor:'#5348B7', borderRadius:4 },
+      { label:'Fin de semana', data: finde, backgroundColor:'#1D9E75', borderRadius:4 }
+    ]},
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{display:false}, tooltip:{callbacks:{label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} platos/h` }}},
+      scales: {
+        x: { grid:{display:false}, ticks:{font:tickFont, color:'#888'} },
+        y: { grid:gridLines, ticks:{font:tickFont, color:'#888'}, beginAtZero:true }
+      }
+    }
+  });
+}
+
+makeCosteChart('ita-coste-chart', DATA.italiano);
+makePctChart('ita-pct-chart', DATA.italiano);
+makePlatosChart('ita-platos-chart', [3.41, 3.47], [4.36, 4.23]);
+
+makeCosteChart('machi-coste-chart', DATA.machi);
+makePctChart('machi-pct-chart', DATA.machi);
+makePlatosChart('machi-platos-chart', [6.36, 8.37], [5.86, 8.01]);
+
+makeCosteChart('caseta-coste-chart', DATA.caseta);
+makePctChart('caseta-pct-chart', DATA.caseta);
+makePlatosChart('caseta-platos-chart', [1.87, 2.55], [3.39, 3.85]);
+
+new Chart(document.getElementById('global-pct-chart'), {
+  type: 'line',
+  data: { labels: semanas, datasets: [
+    { label:'El Italiano', data: DATA.italiano.pctTotal, borderColor:'#5348B7', backgroundColor:'rgba(83,72,183,0.07)', tension:0.3, fill:true, pointRadius:4, pointBackgroundColor:'#5348B7' },
+    { label:'El Machi', data: DATA.machi.pctTotal, borderColor:'#1D9E75', backgroundColor:'rgba(29,158,117,0.07)', tension:0.3, fill:true, pointRadius:4, pointBackgroundColor:'#1D9E75' },
+    { label:'Caseta', data: DATA.caseta.pctTotal, borderColor:'#D85A30', backgroundColor:'rgba(216,90,48,0.07)', tension:0.3, fill:true, pointRadius:4, pointBackgroundColor:'#D85A30' }
+  ]},
+  options: { ...baseOpts('%'), plugins: { legend:{display:false}, tooltip:{callbacks:{label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%` }}} }
+});
+
+new Chart(document.getElementById('global-platos-chart'), {
+  type: 'bar',
+  data: {
+    labels: ['Italiano sala','Italiano cocina','Machi sala','Machi cocina','Caseta sala','Caseta cocina'],
+    datasets: [
+      { label:'Entre semana', data:[3.41, 3.47, 6.36, 8.37, 1.87, 2.55], backgroundColor:'#5348B7', borderRadius:4 },
+      { label:'Fin de semana', data:[4.36, 4.23, 5.86, 8.01, 3.39, 3.85], backgroundColor:'#1D9E75', borderRadius:4 }
+    ]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false,
+    plugins: { legend:{display:false}, tooltip:{callbacks:{label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} platos/h` }}},
+    scales: {
+      x: { grid:{display:false}, ticks:{font:{size:10,family:'DM Mono'}, color:'#888', maxRotation:35} },
+      y: { grid:gridLines, ticks:{font:tickFont, color:'#888'}, beginAtZero:true }
+    }
+  }
+});
+
+function switchRes(name, btn) {
+  document.querySelectorAll('[data-res]').forEach(el => el.classList.remove('visible'));
+  document.querySelector(`[data-res="${name}"]`).classList.add('visible');
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+}
+</script>
+</body>
+</html>
